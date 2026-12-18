@@ -10,6 +10,7 @@
     "backend": {
       "root": "backend-node",
       "framework": "node",
+      "entrypoint": "api/index.ts",
       "buildCommand": "node scripts/vercel-postinstall.mjs",
       "functions": {
         "api/index.ts": {
