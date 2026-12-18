@@ -9,7 +9,7 @@
     },
     "backend": {
       "root": "backend-node",
-      "framework": null,
+      "framework": "node",
       "buildCommand": "node scripts/vercel-postinstall.mjs",
       "functions": {
         "api/index.ts": {
