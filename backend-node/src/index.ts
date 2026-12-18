@@ -4,8 +4,10 @@ import { buildApp } from "./app.js";
 
 const app = await buildApp();
 
-// Ensure partial unique indexes once per runtime container when Postgres tables exist
-app.addHook("onRequest", async () => {
+// Ensure partial unique indexes once per runtime container when Postgres is configured
+app.addHook("onRequest", async (request) => {
+  if (request.url.startsWith("/api/v1/health/")) return;
+  if (!env.databaseUrl.startsWith("postgres")) return;
   await ensureDatabaseIndexesOnce();
 });
 
