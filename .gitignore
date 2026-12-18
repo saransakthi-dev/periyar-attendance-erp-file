@@ -1,0 +1,31 @@
+# Database & Storage Artifacts
+*.log
+*.db
+*.db.*
+*.db-journal
+*.sqlite3*
+private_media/
+backups/
+.vercel
+frontend/e2e-screenshots/
+
+# Node / Backend / Frontend
+node_modules/
+dist/
+dist-ssr/
+*.local
+*.tsbuildinfo
+.eslintcache
+test-results/
+playwright-report/
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
