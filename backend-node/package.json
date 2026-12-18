@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
+    "postinstall": "node scripts/vercel-postinstall.mjs",
     "vercel-build": "node scripts/vercel-build.mjs",
     "start": "node dist/server.js",
     "prisma:generate": "node scripts/sync-postgres-schema.mjs && prisma generate --schema=prisma/schema.postgresql.prisma",

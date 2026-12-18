@@ -13,8 +13,7 @@
     "backend": {
       "root": "backend-node",
       "framework": "fastify",
-      "entrypoint": "src/index.ts",
-      "buildCommand": "npm run vercel-build"
+      "entrypoint": "src/index.ts"
     }
   },
   "rewrites": [
