@@ -35,6 +35,38 @@ export async function ensureDatabaseIndexes(): Promise<void> {
   const boolTrue = isSqlite ? "1" : "TRUE";
   const boolFalse = isSqlite ? "0" : "FALSE";
 
+  const expectedIndexNames = [
+    "uq_active_role_assignment_v2",
+    "uq_university_active_code",
+    "uq_department_univ_active_code",
+    "uq_course_dept_active_code",
+    "uq_academic_year_univ_name",
+    "uq_academic_year_single_current",
+    "uq_semester_year_number",
+    "uq_class_course_sem_name",
+    "uq_staff_univ_employee_code",
+    "uq_student_univ_reg_number",
+    "uq_student_year_semester_enrollment",
+    "uq_subject_course_sem_code",
+    "uq_active_staff_class_subject",
+    "uq_period_template_univ_num",
+    "uq_saturday_override_scope_v2",
+    "uq_holiday_scope_date_v2",
+    "uq_active_substitute_session_date",
+    "uq_attendance_class_date_period_active",
+    "uq_active_rule_assignment_scope_v2",
+  ];
+
+  if (!isSqlite) {
+    const quoted = expectedIndexNames.map((n) => `'${n}'`).join(",");
+    const existing = await prisma.$queryRawUnsafe<Array<{ cnt: number }>>(
+      `SELECT COUNT(*)::int AS cnt FROM pg_indexes WHERE schemaname = 'public' AND indexname IN (${quoted})`
+    );
+    if ((existing[0]?.cnt ?? 0) === expectedIndexNames.length) {
+      return;
+    }
+  }
+
   const statements = [
     `DROP INDEX IF EXISTS "uq_active_role_assignment"`,
     `DROP INDEX IF EXISTS "uq_holiday_scope_date"`,
