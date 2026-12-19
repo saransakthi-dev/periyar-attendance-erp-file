@@ -12,8 +12,18 @@ function run(cmd) {
 run("node scripts/sync-postgres-schema.mjs");
 run("npx prisma generate --schema=prisma/schema.postgresql.prisma");
 
-if (process.env.POSTGRES_URL) {
+const directOrSessionUrl =
+  process.env.DIRECT_URL ||
+  (process.env.POSTGRES_URL &&
+  !process.env.POSTGRES_URL.includes("pgbouncer=true") &&
+  !process.env.POSTGRES_URL.includes(":6543/")
+    ? process.env.POSTGRES_URL
+    : "");
+
+if (directOrSessionUrl) {
   run("npx prisma db push --schema=prisma/schema.postgresql.prisma --skip-generate");
 } else {
-  console.log("POSTGRES_URL not set at build time; skipping prisma db push.");
+  console.log(
+    "No direct/non-pgbouncer PostgreSQL URL set at build time; skipping prisma db push."
+  );
 }
