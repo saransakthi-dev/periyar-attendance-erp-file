@@ -77,10 +77,17 @@ function rowToValuesArray(row: ExcelJS.Row): unknown[] {
   return vals;
 }
 
-async function readWorkbookSheetsAndHeaders(filePath: string, sheetName?: string) {
+const INLINE_B64_PREFIX = "inline-b64:";
+
+async function readWorkbookSheetsAndHeaders(storedPath: string, sheetName?: string) {
   const wb = new ExcelJS.Workbook();
   try {
-    await wb.xlsx.readFile(filePath);
+    if (storedPath.startsWith(INLINE_B64_PREFIX)) {
+      const buf = Buffer.from(storedPath.slice(INLINE_B64_PREFIX.length), "base64");
+      await wb.xlsx.load(buf as never);
+    } else {
+      await wb.xlsx.readFile(storedPath);
+    }
   } catch {
     throw new ValidationError({ file: "Unable to parse Excel workbook structure." });
   }
@@ -148,19 +155,27 @@ export async function createExcelImportJob(opts: {
   if (!cls) throw new ValidationError("Active class section not found.");
 
   const sha256 = crypto.createHash("sha256").update(opts.buffer).digest("hex");
-  const targetPath = path.join(getImportsDir(), `${crypto.randomUUID()}.xlsx`);
-  fs.writeFileSync(targetPath, opts.buffer);
+  const useInlineStorage = env.isVercel;
+  const storedPath = useInlineStorage
+    ? `${INLINE_B64_PREFIX}${opts.buffer.toString("base64")}`
+    : path.join(getImportsDir(), `${crypto.randomUUID()}.xlsx`);
+
+  if (!useInlineStorage) {
+    fs.writeFileSync(storedPath, opts.buffer);
+  }
 
   let sheets: string[];
   let chosen: string;
   let headers: string[];
   try {
-    const parsed = await readWorkbookSheetsAndHeaders(targetPath);
+    const parsed = await readWorkbookSheetsAndHeaders(storedPath);
     sheets = parsed.sheets;
     chosen = parsed.chosen;
     headers = parsed.headers;
   } catch (err) {
-    fs.rmSync(targetPath, { force: true });
+    if (!useInlineStorage) {
+      fs.rmSync(storedPath, { force: true });
+    }
     throw err;
   }
 
@@ -174,7 +189,7 @@ export async function createExcelImportJob(opts: {
       course_id: cls.course_id,
       class_section_id: cls.id,
       original_filename: path.basename(opts.filename).slice(0, 255),
-      stored_path: targetPath,
+      stored_path: storedPath,
       file_size_bytes: opts.buffer.length,
       file_sha256: sha256,
       available_sheets: sheets,
@@ -441,21 +456,38 @@ async function evaluateWorkbookRows(opts: {
   };
 }
 
-async function writeErrorReportXlsx(jobId: string, errorRows: PreviewRow[]): Promise<string> {
-  const reportPath = path.join(getImportsDir(), `errors_${jobId}.xlsx`);
+export async function buildErrorReportBuffer(
+  errorRows: Array<{
+    row_number?: number;
+    status?: string;
+    registration_number?: string;
+    full_name?: string;
+    errors?: string[];
+  }>
+): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("Import Errors");
   ws.addRow(["Excel Row", "Status", "Registration Number", "Full Name", "Errors"]);
   for (const err of errorRows) {
     ws.addRow([
-      err.row_number,
-      err.status,
-      sanitizeExcelCell(err.registration_number),
-      sanitizeExcelCell(err.full_name),
-      sanitizeExcelCell(err.errors.join("; ")),
+      err.row_number ?? "",
+      err.status ?? "ERROR",
+      sanitizeExcelCell(err.registration_number ?? ""),
+      sanitizeExcelCell(err.full_name ?? ""),
+      sanitizeExcelCell(Array.isArray(err.errors) ? err.errors.join("; ") : ""),
     ]);
   }
-  await wb.xlsx.writeFile(reportPath);
+  const out = await wb.xlsx.writeBuffer();
+  return Buffer.from(out as ArrayBuffer);
+}
+
+async function writeErrorReportXlsx(jobId: string, errorRows: PreviewRow[]): Promise<string> {
+  if (env.isVercel) {
+    return "inline-errors";
+  }
+  const reportPath = path.join(getImportsDir(), `errors_${jobId}.xlsx`);
+  const bytes = await buildErrorReportBuffer(errorRows);
+  fs.writeFileSync(reportPath, bytes);
   return reportPath;
 }
 

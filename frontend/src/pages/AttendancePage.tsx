@@ -288,6 +288,7 @@ export function AttendancePage() {
   const effectiveQuery = useQuery({
     queryKey: ["effective-sessions", academicDate],
     queryFn: () => fetchTodaysEffectiveSessions({ date: academicDate }),
+    placeholderData: (prev) => prev,
   });
 
   const prerequisitesQuery = useQuery({

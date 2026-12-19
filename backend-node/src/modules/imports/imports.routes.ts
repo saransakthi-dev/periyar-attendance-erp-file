@@ -11,6 +11,7 @@ import {
   requireDepartmentAdminOrAbove,
 } from "../accounts/permissions.js";
 import {
+  buildErrorReportBuffer,
   commitExcelImportJob,
   createExcelImportJob,
   getImportsDir,
@@ -205,12 +206,29 @@ export async function importsRoutes(app: FastifyInstance) {
       if (!job.error_report_path) {
         throw new NotFoundError("No error report exists for this import job.");
       }
-      const rootDir = path.resolve(getImportsDir());
-      const resolvedPath = path.resolve(job.error_report_path);
-      if (!resolvedPath.startsWith(rootDir + path.sep) || !fs.existsSync(resolvedPath)) {
-        throw new NotFoundError("No error report exists for this import job.");
+      let bytes: Buffer | null = null;
+      if (job.error_report_path !== "inline-errors") {
+        const rootDir = path.resolve(getImportsDir());
+        const resolvedPath = path.resolve(job.error_report_path);
+        if (resolvedPath.startsWith(rootDir + path.sep) && fs.existsSync(resolvedPath)) {
+          bytes = fs.readFileSync(resolvedPath);
+        }
       }
-      const bytes = fs.readFileSync(resolvedPath);
+      if (!bytes) {
+        const rowErrors = Array.isArray(job.row_errors)
+          ? (job.row_errors as Array<{
+              row_number?: number;
+              status?: string;
+              registration_number?: string;
+              full_name?: string;
+              errors?: string[];
+            }>)
+          : [];
+        if (!rowErrors.length) {
+          throw new NotFoundError("No error report exists for this import job.");
+        }
+        bytes = await buildErrorReportBuffer(rowErrors);
+      }
       return reply
         .header(
           "Content-Type",

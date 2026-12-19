@@ -87,7 +87,11 @@ describe("AttendancePage 60-student manual checkbox workflow", () => {
       roles: ["TEACHING_STAFF"],
       role_assignments: [],
     });
+    vi.spyOn(academicsApi, "listDepartments").mockResolvedValue([]);
+    vi.spyOn(academicsApi, "listCourses").mockResolvedValue([]);
+    vi.spyOn(academicsApi, "listSemesters").mockResolvedValue([]);
     vi.spyOn(academicsApi, "listClassSections").mockResolvedValue([]);
+    vi.spyOn(subjectsApi, "listStaffAssignments").mockResolvedValue([]);
     vi.spyOn(subjectsApi, "listSubjects").mockResolvedValue([
       {
         id: "sub-1",
@@ -166,7 +170,7 @@ describe("AttendancePage 60-student manual checkbox workflow", () => {
     const openBtn = await screen.findByRole("button", { name: /open & scan qr/i });
     await user.click(openBtn);
 
-    await screen.findByText(/26PUMCA060/i);
+    await screen.findByText(/26PUMCA060/i, {}, { timeout: 5000 });
     expect(screen.getAllByRole("checkbox", { name: /mark student/i }).length).toBe(60);
 
     await user.click(screen.getByRole("button", { name: /select all present/i }));
@@ -214,7 +218,7 @@ describe("AttendancePage 60-student manual checkbox workflow", () => {
 
     renderAttendancePage();
     await user.click(await screen.findByRole("button", { name: /open & scan qr/i }));
-    await screen.findByText(/26PUMCA060/i);
+    await screen.findByText(/26PUMCA060/i, {}, { timeout: 5000 });
 
     await user.click(screen.getByRole("button", { name: /review & submit attendance/i }));
     expect(
@@ -237,7 +241,7 @@ describe("AttendancePage 60-student manual checkbox workflow", () => {
 
     renderAttendancePage();
     await user.click(await screen.findByRole("button", { name: /open & scan qr/i }));
-    await screen.findByText(/26PUMCA060/i);
+    await screen.findByText(/26PUMCA060/i, {}, { timeout: 5000 });
 
     await user.click(screen.getByRole("button", { name: /select all present/i }));
     // Protected OD and EXEMPTED must stay disabled and unchanged

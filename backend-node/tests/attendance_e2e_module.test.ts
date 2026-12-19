@@ -6,7 +6,7 @@ import { createUserWithRole } from "../src/modules/accounts/auth.service.js";
 import { RoleChoices } from "../src/modules/accounts/permissions.js";
 import { authHeaderForUser, createStaffWithUser, resetDatabase } from "./helpers.js";
 
-function mostRecentWeekdayIst(): { dateStr: string; weekday: number } {
+function todayIst(): { dateStr: string; weekday: number } {
   const now = new Date();
   const istStr = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Kolkata",
@@ -16,17 +16,9 @@ function mostRecentWeekdayIst(): { dateStr: string; weekday: number } {
   }).format(now);
   const [y, m, d] = istStr.split("-").map(Number);
   const probe = new Date(Date.UTC(y, m - 1, d));
-  for (let i = 0; i < 7; i++) {
-    const jsDay = probe.getUTCDay();
-    if (jsDay >= 1 && jsDay <= 5) {
-      return {
-        dateStr: probe.toISOString().slice(0, 10),
-        weekday: jsDay - 1,
-      };
-    }
-    probe.setUTCDate(probe.getUTCDate() - 1);
-  }
-  return { dateStr: istStr, weekday: 0 };
+  const jsDay = probe.getUTCDay(); // 0=Sun..6=Sat
+  const weekday = jsDay === 0 ? 6 : jsDay - 1; // 0=Mon..6=Sun
+  return { dateStr: istStr, weekday };
 }
 
 describe("Period-wise Manual & QR Attendance Complete End-to-End Suite (Test Cases 1-9)", () => {
@@ -54,7 +46,7 @@ describe("Period-wise Manual & QR Attendance Complete End-to-End Suite (Test Cas
       role: RoleChoices.SUPER_ADMIN,
     });
     const adminHeaders = authHeaderForUser(superAdmin.id);
-    const { dateStr, weekday } = mostRecentWeekdayIst();
+    const { dateStr, weekday } = todayIst();
 
     // TEST CASE 1: ADMIN SETUP
     const univ = (
@@ -272,12 +264,13 @@ describe("Period-wise Manual & QR Attendance Complete End-to-End Suite (Test Cas
       },
     });
 
-    // Configure dynamic Working Days (Mon-Fri) + 5 Period Templates
+    // Configure dynamic Working Days (Mon-Fri plus today if weekend) + 5 Period Templates
+    const workingWeekdays = weekday >= 5 ? [0, 1, 2, 3, 4, weekday] : [0, 1, 2, 3, 4];
     const cfgRes = await app.inject({
       method: "POST",
       url: "/api/v1/timetable/configs/",
       headers: adminHeaders,
-      payload: { university: univ.id, regular_weekdays: [0, 1, 2, 3, 4] },
+      payload: { university: univ.id, regular_weekdays: workingWeekdays },
     });
     expect([200, 201]).toContain(cfgRes.statusCode);
 
@@ -708,7 +701,7 @@ describe("Period-wise Manual & QR Attendance Complete End-to-End Suite (Test Cas
       role: RoleChoices.SUPER_ADMIN,
     });
     const adminHeaders = authHeaderForUser(superAdmin.id);
-    const { dateStr, weekday } = mostRecentWeekdayIst();
+    const { dateStr, weekday } = todayIst();
 
     const univ = await prisma.university.create({
       data: { name: "PU", code: "PU", timezone: "Asia/Kolkata" },
@@ -797,6 +790,12 @@ describe("Period-wise Manual & QR Attendance Complete End-to-End Suite (Test Cas
       },
     });
 
+    await prisma.timetableConfiguration.create({
+      data: {
+        university_id: univ.id,
+        regular_weekdays: weekday >= 5 ? [0, 1, 2, 3, 4, weekday] : [0, 1, 2, 3, 4],
+      },
+    });
     await prisma.staffSubjectAssignment.create({
       data: { staff_id: staff1.staff.id, class_section_id: cls.id, subject_id: subj.id, is_primary: true },
     });

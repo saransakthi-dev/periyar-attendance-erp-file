@@ -23,6 +23,9 @@ export const prisma = new PrismaClient({
       url: withPostgresTimeouts(env.databaseUrl),
     },
   },
+  ...(env.databaseUrl.startsWith("postgres")
+    ? { transactionOptions: { maxWait: 15000, timeout: 30000 } }
+    : {}),
   log: env.nodeEnv === "development" ? ["warn", "error"] : ["error"],
 });
 

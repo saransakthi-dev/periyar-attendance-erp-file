@@ -22,6 +22,9 @@ export default defineConfig(({ mode }) => {
           manualChunks: {
             "react-vendor": ["react", "react-dom", "react-router-dom"],
             "query-vendor": ["@tanstack/react-query", "axios"],
+            "charts-vendor": ["recharts"],
+            "qr-vendor": ["qrcode", "jsqr"],
+            "ui-vendor": ["lucide-react"],
           },
         },
       },

@@ -320,6 +320,7 @@ describe("Phase 4+: Master PATCH/Delete guards, Staff lifecycle, 60-student Chec
       method: "POST",
       url: `/api/v1/timetable/versions/${tv.id}/publish/`,
       headers: adminHeaders,
+      payload: { effective_from: dateStr },
     });
     expect(pubRes.statusCode).toBe(200);
 
